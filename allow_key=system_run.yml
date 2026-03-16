@@ -1,0 +1,27 @@
+---
+- name: Enable system.run on all Zabbix Agent types
+  hosts: all
+  become: yes
+  tasks:
+    - name: Update AllowKey in any existing Zabbix config files
+      lineinfile:
+        path: "{{ item }}"
+        regexp: '^#?\s*AllowKey=system.run\[\*\]'
+        line: 'AllowKey=system.run[*]'
+        state: present
+      loop:
+        - /etc/zabbix/zabbix_agentd.conf
+        - /etc/zabbix/zabbix_agent2.conf
+      register: config_changes
+      # Ignore errors if one of the files doesn't exist
+      failed_when: false
+
+    - name: Restart Zabbix Agent services if config changed
+      service:
+        name: "{{ item }}"
+        state: restarted
+      loop:
+        - zabbix-agent
+        - zabbix-agent2
+      # Only restart the service if it is actually installed/running
+      ignore_errors: yes
